@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EdutechHub Admin</title>
+<style>body{font:15px system-ui;background:#0b1121;color:#e9edf7;margin:0 auto;max-width:560px;padding:16px}input,button{font:inherit;border-radius:12px;border:1px solid #333d55;padding:11px;background:#1b2236;color:#fff;width:100%;box-sizing:border-box;margin:4px 0}button{background:#2f7bf6;border:0}.c{background:#171e31;border-radius:14px;padding:12px;margin:8px 0}.r{background:#c62f3d}small{color:#98a2b8;display:block}</style></head><body><h2>EdutechHub Admin</h2><div id="app">Loading…</div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {initializeAuth,browserLocalPersistence,onAuthStateChanged,signInWithEmailAndPassword,sendEmailVerification,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,getDocs,doc,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const ADMIN='mubarakatasiu19@gmail.com';
+const app=initializeApp({apiKey:"AIzaSyCab3VhFmAIln9zp9TIrgvao10BQ-bR11I",authDomain:"edutechhub-app.firebaseapp.com",projectId:"edutechhub-app",appId:"1:538354440669:web:362c5b7db25be74da97e34"});
+const auth=initializeAuth(app,{persistence:browserLocalPersistence}),db=getFirestore(app),A=document.getElementById('app');
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const btn=(x,f,c)=>{const b=el('button',c,x);b.onclick=()=>Promise.resolve(f()).catch(e=>alert(e.code||e.message));return b};
+function login(){const e=el('input'),p=el('input');e.type='email';e.placeholder='Admin email';p.type='password';p.placeholder='Password';A.replaceChildren(e,p,btn('Sign in',()=>signInWithEmailAndPassword(auth,e.value.trim(),p.value)))}
+function note(t,...items){A.replaceChildren(el('p','',t),...items,btn('Sign out',()=>signOut(auth)))}
+async function dash(){const [u,s,b]=await Promise.all(['users','statuses','banned'].map(n=>getDocs(collection(db,n))));
+const banned=new Set(b.docs.map(d=>d.id)),names={};u.docs.forEach(d=>names[d.id]=d.data().name||'No name');
+const q=el('input'),list=el('div');q.placeholder='Search users';
+const draw=()=>{list.replaceChildren();u.docs.forEach(d=>{const x=d.data(),t=((x.name||'')+' '+(x.username||'')).toLowerCase();if(!t.includes(q.value.toLowerCase()))return;
+const c=el('div','c',x.name||'No name'),off=banned.has(d.id);c.append(el('small','',(x.username?'@'+x.username:'no username')+(off?' · SUSPENDED':'')),btn(off?'Restore':'Suspend',async()=>{if(!off&&!confirm('Suspend this user?'))return;await(off?deleteDoc(doc(db,'banned',d.id)):setDoc(doc(db,'banned',d.id),{at:Date.now()}));await dash()},off?'':'r'));list.append(c)})};
+q.oninput=draw;draw();
+const st=el('div');s.docs.sort((a,b)=>b.data().at-a.data().at).slice(0,20).forEach(d=>{const x=d.data(),c=el('div','c',names[x.owner]||'User');c.append(el('small','',x.text||(x.video?'Video':'Photo')),btn('Delete status',async()=>{if(confirm('Delete?')){await deleteDoc(doc(db,'statuses',d.id));await dash()}},'r'));st.append(c)});
+A.replaceChildren(el('div','c',u.size+' users · '+s.size+' statuses · '+banned.size+' suspended'),q,list,el('h3','','Recent statuses'),st,btn('Sign out',()=>signOut(auth)))}
+onAuthStateChanged(auth,async x=>{if(!x)return login();if(x.email!==ADMIN)return note('This account is not the admin: '+x.email);
+await x.reload();if(!x.emailVerified)return note('Verify your email first (check Spam), then reload.',btn('Send verification email',async()=>{await sendEmailVerification(x);alert('Sent')}),btn('I have verified',()=>location.reload()));
+await x.getIdToken(true);dash().catch(e=>note('Error: '+(e.code||e.message)+'. Publish the new Rules.'))});
+</script></body></html>
